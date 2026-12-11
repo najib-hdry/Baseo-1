@@ -604,6 +604,33 @@ button.tiroir-lien.active { background: var(--signal); }
 .ligne-erreur td { background: #fdecea; }
 .erreur-import { color: var(--hs); font-weight: 600; }
 @media (max-width: 700px) { .calendrier-case { min-height: 60px; padding: 3px; } .calendrier-tache { font-size: .7rem; } }
+/* Planning d'un chef d'équipe : la semaine en 7 colonnes (sur téléphone, une liste des jours qui ont des créneaux) */
+.planning-chef .planning-haut { flex-wrap: wrap; }
+.planning-haut .planning-semaine { min-width: 0; text-transform: none; }
+.semaine { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.semaine-jour { display: grid; align-content: start; gap: 6px; min-height: 140px; padding: 8px; background: #fff; border: 1px solid #d7dce1; border-radius: 8px; }
+.semaine-jour.aujourdhui { border: 2px solid var(--marque-turquoise); }
+.semaine-jour-nom { margin: 0; font-size: .85rem; font-weight: 700; color: var(--encre-douce); }
+.semaine-vide { margin: 0; color: #9aa5ad; }
+.creneau {
+  display: grid; gap: 2px; width: 100%; padding: 6px 8px; font: inherit; font-size: .82rem; text-align: left;
+  color: #0d3d3a; background: #e6f5f2; border: 1px solid #b9e2db; border-radius: 6px; cursor: pointer;
+}
+.creneau:hover { background: #d5f0ec; }
+.creneau:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+.creneau-heure { font-variant-numeric: tabular-nums; }
+.creneau-titre { overflow-wrap: anywhere; }
+.creneau-lieu { display: inline-flex; align-items: center; gap: 4px; color: var(--encre-douce); overflow-wrap: anywhere; }
+.grille-3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; }
+.fiche-actions-creneau { gap: 8px; }
+@media (max-width: 700px) {
+  .semaine { grid-template-columns: 1fr; }
+  .semaine-jour { min-height: 0; }
+  .semaine-jour.vide { display: none; }
+  .creneau { padding: 10px 12px; font-size: .95rem; }
+  .grille-3 { grid-template-columns: 1fr 1fr; }
+  .grille-3 > :first-child { grid-column: 1 / -1; }
+}
 .fiche-salarie-photo .photo-candidat { max-width: 180px; max-height: 230px; }
 .photo-vide { display: grid; place-items: center; width: 160px; height: 200px; color: #8a979f; background: #e3e8ea; border-radius: 10px; }
 @media (max-width: 600px) { .fiche-salarie { grid-template-columns: 1fr; } .fiche-salarie-modifier { justify-self: start; } }

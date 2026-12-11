@@ -9,7 +9,8 @@ import { ouvrirImportTaches, telechargerModeleTaches, ouvrirAjoutTache, listeEma
 import { creerEcranEmargements } from './emargements.js'
 import { creerEcranConges } from './conges.js'
 import { creerEcranAcomptes } from './acomptes.js'
-import { accesPage, ROLES, ROLE_SALARIE, ROLE_CLIENT, AUTORISATIONS_CLIENT, enregistrerUtilisateur, supprimerFiche, idsDeListe, nomContact, lienPhotos, envoyerPhoto, enregistrerContrat, ajouterSuiviInsertion, supprimerTaches, bilanEmargements, MOTIFS_SORTIE, desactiverSalarie, enregistrerLigne, POSTE_ARCHIVE, alertesSalaries } from './donnees.js'
+import { blocPlanningChef } from './planning_chef.js'
+import { accesPage, ROLES, ROLE_SALARIE, ROLE_CHEF, ROLE_CLIENT, AUTORISATIONS_CLIENT, enregistrerUtilisateur, supprimerFiche, idsDeListe, nomContact, lienPhotos, envoyerPhoto, enregistrerContrat, ajouterSuiviInsertion, supprimerTaches, bilanEmargements, MOTIFS_SORTIE, desactiverSalarie, enregistrerLigne, POSTE_ARCHIVE, alertesSalaries } from './donnees.js'
 
 const TITRES_UTILISATEURS = ['Utilisateur', 'Rôle', 'Téléphone', 'Email', 'Exploitations', 'Actif', 'Alertes', '']
 const SANS_ROLE = '—' // onglet des utilisateurs sans rôle (ils n'ont pas accès à l'application)
@@ -32,8 +33,9 @@ export function creerEcranUtilisateurs(racine, recharger, modifierCandidat) {
   const chantiers = (u) => idsDeListe(u.Chantiers).map((id) => d.parId.Chantiers.get(id)?.Nom).filter(Boolean).join(', ')
   const dansOnglet = (u, role) => !role || (role === SANS_ROLE ? !u.Profil : u.Profil === role)
   const estSalarie = (u) => u.Profil === ROLE_SALARIE
-  // Clic sur une ligne : fiche salarié pour un salarié, sinon modification du compte
-  const ouvrir = (u) => (estSalarie(u) ? ouvrirFicheSalarie(u) : ouvrirFiche(u))
+  const estChef = (u) => u.Profil === ROLE_CHEF
+  // Clic sur une ligne : fiche salarié pour un salarié, fiche chef d'équipe (planning) pour un chef, sinon modification du compte
+  const ouvrir = (u) => (estSalarie(u) ? ouvrirFicheSalarie(u) : estChef(u) ? ouvrirFicheChef(u) : ouvrirFiche(u))
 
   function rendre() {
     if (!d) return
@@ -79,6 +81,7 @@ export function creerEcranUtilisateurs(racine, recharger, modifierCandidat) {
             h('span', { className: 'badge badge-ouvert', title: `Échéance : ${enFrancais(depuisGrist(echeance)) || 'non renseignée'}` }, libelle)))),
           h('td', { className: 'tableau-actions' },
             estSalarie(u) && h('button', { className: 'bouton bouton-compact bouton-principal', onClick: (ev) => { ev.stopPropagation(); ouvrirFicheSalarie(u) } }, 'Fiche salarié'),
+            estChef(u) && h('button', { className: 'bouton bouton-compact bouton-principal', onClick: (ev) => { ev.stopPropagation(); ouvrirFicheChef(u) } }, 'Planning'),
             menuPlus([
               h('button', { className: 'bouton bouton-compact', role: 'menuitem', onClick: (ev) => { ev.stopPropagation(); ouvrirFiche(u) } }, 'Modifier'),
               h('button', { className: 'bouton bouton-compact bouton-danger', role: 'menuitem', onClick: (ev) => { ev.stopPropagation(); ouvrirSuppression(u) } }, 'Supprimer')]))))))
@@ -164,6 +167,44 @@ export function creerEcranUtilisateurs(racine, recharger, modifierCandidat) {
     u && h('button', { className: 'bouton bouton-danger', type: 'button', onClick: () => ouvrirDepuis(() => ouvrirSuppression(u)) }, 'Supprimer cet utilisateur'))
 
     const { fermer, ouvrirDepuis } = ouvrirPanneau(u ? nom(u) : 'Nouvel utilisateur', formulaire)
+  }
+
+  // ---- Fiche chef d'équipe : onglets « Emploi du temps » (planning de la semaine : ajout, import, modification) et « Compte » ----
+
+  // `ongletInitial` : onglet ouvert ; `semaine` : une date de la semaine affichée par le planning (par défaut aujourd'hui)
+  function ouvrirFicheChef(u, ongletInitial = 'planning', semaine = null) {
+    const aJour = () => d.parId.Utilisateurs.get(u.id) ?? u
+    let semaineAffichee = semaine
+    // Après une écriture : données rechargées, fiche rouverte sur le planning, à la semaine du premier créneau ajouté
+    const apresEcriture = async (creneaux) => {
+      await recharger()
+      const premier = [...creneaux].sort((a, b) => a.Date_debut - b.Date_debut)[0]
+      fermer()
+      ouvrirFicheChef(aJour(), 'planning', premier ? new Date(premier.Date_debut * 1000) : semaineAffichee)
+    }
+    const infos = (lignes) => h('dl', { className: 'fiche-infos' }, lignes.map(([terme, valeur]) => [h('dt', null, terme), h('dd', null, valeur)]))
+    const ongletCompte = () => h('section', { className: 'bloc-candidat' },
+      h('h3', { className: 'titre-section' }, 'Compte'),
+      infos([['Email (compte Grist)', lienContact('mailto', u.Email) || '—'], ['Téléphone', lienContact('tel', u.Telephone) || '—'],
+        ['Rôle', u.Profil || 'Sans rôle'], ['Exploitations', chantiers(u) || '—'], ['Actif', u.Actif ? 'Oui' : 'Non']]),
+      h('div', { className: 'fiche-actions' },
+        h('button', { className: 'bouton', onClick: () => ouvrirDepuis(() => ouvrirFiche(u, () => ouvrirFicheChef(aJour(), 'compte'))) }, 'Modifier le compte')))
+    const ONGLETS_FICHE = [
+      ['planning', 'Emploi du temps', () => blocPlanningChef(() => d, u, { gestion: accesPage(d, 'utilisateurs') === 'gestion', semaine: semaineAffichee,
+        surSemaine: (lundi) => { semaineAffichee = lundi }, apresEcriture })],
+      ['compte', 'Compte', ongletCompte]]
+    const contenu = h('div', { className: 'fiche-contenu' })
+    const barre = h('div', { className: 'onglets onglets-statut', role: 'tablist', 'aria-label': 'Fiche chef d’équipe' })
+    const afficherOnglet = (cle) => {
+      barre.replaceChildren(...ONGLETS_FICHE.map(([k, libelle]) =>
+        h('button', { className: 'onglet', role: 'tab', 'aria-selected': String(k === cle), onClick: () => afficherOnglet(k) }, libelle)))
+      contenu.replaceChildren(ONGLETS_FICHE.find(([k]) => k === cle)[2]())
+    }
+    afficherOnglet(ongletInitial)
+    const titre = h('span', { className: 'titre-formulaire' }, h('span', { className: 'titre-icone' }, icone('occupes', 22)),
+      nomContact(u) || u.Email || 'Sans nom', h('span', { className: 'sous-texte' }, ` · ${ROLE_CHEF}`))
+    const { fermer, ouvrirDepuis, section } = ouvrirPanneau(titre, [barre, contenu])
+    section.classList.add('panneau-large', 'panneau-fiche', 'panneau-onglets')
   }
 
   // ---- Fiche salarié (lecture) : onglets « Fiche salarié » (candidat lié à l'embauche) et « Compte » ----

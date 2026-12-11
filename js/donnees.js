@@ -449,6 +449,10 @@ export function bilanEmargements(d, ids, nouvelles = []) {
 // Tâches ajoutées (formulaire ou import) et leurs émargements, en un seul envoi ; `taches` : objets au format Grist
 export const importerTaches = (d, taches) => action([ajoutGroupeLignes('Emploi_du_temps', taches), ...actionsEmargements(d, taches)])
 
+// Planning d'un chef d'équipe (planning_chef.js) : créneaux de l'emploi du temps à son nom, sans émargements (réservés aux salariés)
+export const ajouterCreneaux = (creneaux) => action([ajoutGroupeLignes('Emploi_du_temps', creneaux)])
+export const supprimerCreneaux = (ids) => action([['BulkRemoveRecord', 'Emploi_du_temps', ids]])
+
 /**
  * Attribue l'incident `i` aux salariés `salaries` (ids) : une tâche par salarié dans l'emploi du temps, de `debut` à `fin`
  * (secondes), à l'emplacement de l'incident, liée à lui (colonne Incident), avec ses émargements du jour ;

@@ -24,6 +24,7 @@ import { creerEcranPresence } from './presence.js'
 import { creerEcranActualites } from './actualites.js'
 import { creerEcranDemandes } from './demandes.js'
 import { creerEcranEquipe } from './equipe.js'
+import { creerEcranPlanningChef } from './planning_chef.js'
 
 // Groupes du menu, dans l'ordre : titre et couleur (pastille, icônes, sur-titre de la page)
 const GROUPES = [
@@ -42,6 +43,7 @@ const GROUPES = [
 // La première page visible s'ouvre au démarrage, sauf page d'accueil du profil (PAGE_ACCUEIL).
 const PAGES = [
   { cle: 'mes_taches', libelle: 'Mes tâches', icone: 'emargements', groupe: 'travail', profils: [ROLE_SALARIE] },
+  { cle: 'mon_planning', libelle: 'Mon planning', icone: 'conges', groupe: 'travail', profils: [ROLE_CHEF] },
   { cle: 'presence', libelle: 'Présence', icone: 'crayon', groupe: 'travail', profils: [ROLE_SALARIE], autorisation: 'emargement' },
   { cle: 'demandes', libelle: 'Congé et acompte', icone: 'conges', groupe: 'travail', profils: [ROLE_SALARIE] },
   { cle: 'actualites', libelle: 'Communication', icone: 'communication', groupe: 'travail', profils: [ROLE_SALARIE, ROLE_CHEF], groupes: { [ROLE_CHEF]: 'infos' } },
@@ -96,6 +98,7 @@ const ecrans = {
   actualites: creerEcranActualites(zones.actualites),
   demandes: creerEcranDemandes(zones.demandes, () => recharger()),
   equipe: creerEcranEquipe(zones.equipe, () => recharger()),
+  mon_planning: creerEcranPlanningChef(zones.mon_planning),
   utilisateurs: creerEcranUtilisateurs(zones.utilisateurs, () => recharger(), (id, apres) => ecrans.candidats.modifier(donnees, id, apres)),
 }
 // Page choisie dans le menu ; tant qu'il n'y en a pas (ou si elle n'est pas visible), la page d'accueil du profil

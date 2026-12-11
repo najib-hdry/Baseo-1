@@ -216,7 +216,7 @@ const NIVEAUX = [['Zone', 'Zones', 'Zone', 'Chantier'], ['Base_vie', 'Bases_vie'
   ['Piece', 'Pieces', 'Pièce', 'Etage'], ['Vestiaire', 'Vestiaires', 'Vestiaire', 'Etage']]
 const LIBELLES_LIEU = { Chantier: 'l’exploitation', Zone: 'la zone', Base_vie: 'la base vie', Etage: 'l’étage' }
 // Sans accents, en minuscules, ponctuation réduite à des espaces : « Base-vie » = « base vie »
-const normaliser = (v) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9@.+]+/g, ' ').trim()
+export const normaliser = (v) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9@.+]+/g, ' ').trim()
 
 // Date et heure d'une cellule : nombre Excel, ou texte « JJ/MM/AAAA HH:MM » ou « AAAA-MM-JJ HH:MM » → Date locale
 // (null si vide, undefined si illisible ; rien ne doit suivre l'heure, secondes mises à part)
