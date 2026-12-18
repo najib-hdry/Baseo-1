@@ -36,6 +36,7 @@ async function lireProfil() {
   if (moi?.Profil === 'Admin') return { refus: 'Ton compte a le rôle Admin dans Utilisateurs, mais pas l’accès administrateur du document. Préviens l’administrateur.' }
   return ROLES.includes(moi?.Profil) ? { profil: moi.Profil, nom: [moi.Prenom, moi.Nom].filter(Boolean).join(' ') || null, id: moi.id,
     incidents: Boolean(moi.Gestion_incidents_autorisee), casiers: Boolean(moi.Gestion_casiers_autorisee),
+    nettoyage: moi.Gestion_nettoyage_autorisee === true, maintenance: moi.Gestion_maintenance_autorisee === true,
     emargement: Boolean(moi.Auto_emargement_autorise), chantiers: idsDeListe(moi.Chantiers),
     // `=== true` : une case masquée par les règles d'accès arrive en ['C'] et n'ouvre rien
     pagesClient: AUTORISATIONS_CLIENT.filter(([col]) => moi[col] === true).map(([, , page]) => page) } : null
@@ -55,6 +56,8 @@ export const estAdmin = (d) => d?.moi?.profil === 'Admin'
 export const ROLE_CHEF = 'Chef d’équipe'
 export const ROLE_SALARIE = 'Salarié'
 export const ROLE_CLIENT = 'Client'
+// Profils qui font leurs propres demandes de congé et d'acompte (page « Congé et acompte »)
+export const PROFILS_DEMANDEURS = [ROLE_SALARIE, ROLE_CHEF]
 const GESTION = 'gestion'
 const LECTURE = 'lecture'
 const ACCES_PAGES = {
@@ -80,8 +83,9 @@ const ACCES_PAGES = {
 }
 // Accès de la personne connectée à la page `cle` : 'gestion', 'lecture' ou null.
 // Client : Casiers, Incidents, Stocks, Maintenance et Nettoyage seulement si la case de son compte est cochée ;
-// Salarié : Casiers et Incidents seulement avec « Gestion des casiers » / « Gestion des incidents » (comme ses raccourcis de Mes tâches)
-const AUTORISATION_PAGE_SALARIE = { casiers: 'casiers', incidents: 'incidents' }
+// Salarié : Casiers, Incidents, Nettoyage et Maintenance seulement avec la case « Gestion des … » de son compte
+// (comme ses raccourcis de Mes tâches)
+const AUTORISATION_PAGE_SALARIE = { casiers: 'casiers', incidents: 'incidents', nettoyage: 'nettoyage', maintenance: 'maintenance' }
 export const accesPage = (d, cle) => {
   const acces = ACCES_PAGES[cle]?.[d?.moi?.profil] ?? null
   const refuseAuClient = d?.moi?.profil === ROLE_CLIENT && PAGES_CASE_CLIENT.has(cle) && !d.moi.pagesClient?.includes(cle)

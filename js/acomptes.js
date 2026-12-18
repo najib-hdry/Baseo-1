@@ -1,7 +1,7 @@
 // Écran « Suivi des demandes d'acompte » (admin) : onglets par statut (Nouvelle, Acceptée, Refusée, Tous), tableau avec recherche,
 // fiche de demande (nouvelle ou modification), suppression.
 import { h, ouvrirPanneau, etiqueterLignes, fenetreSuppression, euros, compte, champMontant, lireMontant } from './outils.js'
-import { accesPage, ROLE_SALARIE, enregistrerLigne, supprimerLignes, nomContact, idsDeListe } from './donnees.js'
+import { accesPage, PROFILS_DEMANDEURS, enregistrerLigne, supprimerLignes, nomContact, idsDeListe } from './donnees.js'
 
 const TABLE_ACOMPTES = 'Acompte'
 const TITRES_ACOMPTES = ['Salarié', 'Montant', 'Créée le', 'Statut', '']
@@ -89,7 +89,7 @@ export function creerEcranAcomptes(racine, recharger, options = {}) {
 
   function ouvrirFiche(a) {
     const champs = { Salarie: a?.Salarie || seul || 0, Montant: a?.Montant ?? '', Statut: a?.Statut || 'Nouvelle' }
-    const salaries = d.Utilisateurs.filter((u) => (u.Profil === ROLE_SALARIE && u.Actif) || u.id === champs.Salarie)
+    const salaries = d.Utilisateurs.filter((u) => (PROFILS_DEMANDEURS.includes(u.Profil) && u.Actif) || u.id === champs.Salarie)
       .map((u) => [u.id, nomU(u)]).sort((x, y) => String(x[1]).localeCompare(String(y[1])))
     const erreur = h('p', { className: 'erreur', hidden: true })
     const valider = h('button', { className: 'bouton bouton-principal', type: 'submit' }, a ? 'Enregistrer' : 'Envoyer la demande')

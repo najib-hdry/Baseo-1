@@ -295,6 +295,8 @@ export function creerEcranUtilisateurs(racine, recharger, modifierCandidat) {
           ['Auto-émargement', autorisation('Auto_emargement_autorise', 'Auto-émargement')],
           ['Gestion des casiers', autorisation('Gestion_casiers_autorisee', 'Gestion des casiers')],
           ['Gestion des incidents', autorisation('Gestion_incidents_autorisee', 'Gestion des incidents')],
+          ['Gestion du nettoyage', autorisation('Gestion_nettoyage_autorisee', 'Gestion du nettoyage')],
+          ['Gestion de la maintenance', autorisation('Gestion_maintenance_autorisee', 'Gestion de la maintenance')],
         ]))),
       h('div', { className: 'fiche-actions' },
         // Après l'enregistrement, la fiche (fermée avec le formulaire) se rouvre sur cet onglet

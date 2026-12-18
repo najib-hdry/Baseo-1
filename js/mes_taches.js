@@ -1,5 +1,5 @@
 // Écran « Mes tâches » (salarié, sur téléphone) : en-tête, quatre gros boutons vers les pages du chantier
-// (casiers et incidents selon les autorisations du compte), puis les tâches du jour ; une tâche touchée ouvre sa fiche
+// (casiers, incidents, nettoyage et maintenance selon les autorisations du compte), puis les tâches du jour ; une tâche touchée ouvre sa fiche
 // en lecture seule ; une tâche liée à un incident montre l'incident (photos) et, pour un salarié autorisé, sa résolution
 // (commentaire, photos d'après). Des pictogrammes accompagnent chaque texte, pour les salariés qui lisent peu.
 import { h, icone, ouvrirPanneau, galeriePhotos, editeurPhotos, aujourdhui } from './outils.js'
@@ -8,8 +8,8 @@ import { ROLE_SALARIE, peutResoudre, resoudreIncident, envoyerPhoto, lienPhotos,
 // [page, libellé, pictogramme, couleur, autorisation du compte nécessaire (clé de d.moi) ou null]
 const RACCOURCIS_TACHES = [
   ['casiers', 'Gérer les casiers', 'cadenas', '#1F8A4C', 'casiers'],
-  ['maintenance', 'Maintenance', 'maintenance', '#E07B2E', null],
-  ['nettoyage', 'Contrôle du nettoyage', 'nettoyage', '#2F6FDB', null],
+  ['maintenance', 'Maintenance', 'maintenance', '#E07B2E', 'maintenance'],
+  ['nettoyage', 'Contrôle du nettoyage', 'nettoyage', '#2F6FDB', 'nettoyage'],
   ['incidents', 'Déclarer un incident', 'hs', '#C8382E', 'incidents'],
 ]
 // Pictogramme d'une tâche d'après son titre et son action (le premier mot reconnu l'emporte)

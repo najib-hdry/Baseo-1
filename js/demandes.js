@@ -1,8 +1,8 @@
-// Écran « Congé et acompte » (salarié, sur téléphone) : en-tête, deux gros boutons (demander un congé, demander un acompte)
+// Écran « Congé et acompte » (salarié et chef d'équipe, sur téléphone) : en-tête, deux gros boutons (demander un congé, demander un acompte)
 // et ses demandes, de la plus récente à la plus ancienne, avec leur statut en pictogramme. Une demande encore « Nouvelle »
 // peut être retirée. Le statut (Nouvelle à la création) est rempli par Grist et changé par l'admin ou les RH.
 import { h, icone, ouvrirPanneau, fenetreSuppression, versGrist, depuisGrist, enFrancais, aujourdhui, champMontant, lireMontant, montantEnSaisie } from './outils.js'
-import { ROLE_SALARIE, enregistrerLigne, supprimerLignes } from './donnees.js'
+import { PROFILS_DEMANDEURS, enregistrerLigne, supprimerLignes } from './donnees.js'
 
 const DEMI_JOURNEE_DEMANDE = 'Une demi-journée'
 const PLUSIEURS_JOURS_DEMANDE = 'Plusieurs jours'
@@ -112,8 +112,8 @@ export function creerEcranDemandes(racine, recharger) {
 
   function rendre() {
     if (!d) return
-    if (d.moi.profil !== ROLE_SALARIE) {
-      racine.replaceChildren(h('p', { className: 'message' }, 'Page réservée aux salariés.'))
+    if (!PROFILS_DEMANDEURS.includes(d.moi.profil)) {
+      racine.replaceChildren(h('p', { className: 'message' }, 'Page réservée aux salariés et aux chefs d’équipe.'))
       return
     }
     const date = (v) => (v ? new Date(v * 1000).toLocaleDateString('fr-FR') : '—')

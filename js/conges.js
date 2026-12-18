@@ -1,7 +1,7 @@
 // Écran « Suivi des demandes de congé » (admin) : onglets par statut (Nouvelle, Acceptée, Refusée, Tous), tableau avec recherche,
 // fiche de demande (nouvelle ou modification) dont les dates suivent le type de congé, suppression.
 import { h, ouvrirPanneau, etiqueterLignes, fenetreSuppression, versGrist, depuisGrist, enFrancais, compte } from './outils.js'
-import { accesPage, ROLE_SALARIE, enregistrerLigne, supprimerLignes, nomContact, idsDeListe } from './donnees.js'
+import { accesPage, PROFILS_DEMANDEURS, enregistrerLigne, supprimerLignes, nomContact, idsDeListe } from './donnees.js'
 
 const TABLE_CONGES = 'Demande_de_conge'
 const TITRES_CONGES = ['Salarié', 'Type', 'Période', 'Créée le', 'Statut', '']
@@ -108,7 +108,7 @@ export function creerEcranConges(racine, recharger, options = {}) {
       Salarie: c?.Salarie || seul || 0, Type: c?.Type || UNE_JOURNEE, Date_debut: depuisGrist(c?.Date_debut) ?? '', Date_fin: depuisGrist(c?.Date_fin) ?? '',
       Demi_journee: c?.Demi_journee || '', Statut: c?.Statut || 'Nouvelle',
     }
-    const salaries = d.Utilisateurs.filter((u) => (u.Profil === ROLE_SALARIE && u.Actif) || u.id === champs.Salarie)
+    const salaries = d.Utilisateurs.filter((u) => (PROFILS_DEMANDEURS.includes(u.Profil) && u.Actif) || u.id === champs.Salarie)
       .map((u) => [u.id, nomU(u)]).sort((x, y) => String(x[1]).localeCompare(String(y[1])))
     const erreur = h('p', { className: 'erreur', hidden: true })
     const valider = h('button', { className: 'bouton bouton-principal', type: 'submit' }, c ? 'Enregistrer' : 'Envoyer la demande')

@@ -4,7 +4,7 @@
 // Admin : tout ; RH : salariés, alertes et demandes ; Client : ses chantiers, casiers, incidents et stock de propreté
 // (BLOCS_TABLEAU_BORD, donnees.js).
 import { h, depuisGrist, enFrancais, etiqueterLignes, euros, icone, texteBulle, echapperHtml } from './outils.js'
-import { accesPage, idsDeListe, nomContact, ROLE_SALARIE, alertesSalaries,estSourceProprete, BLOCS_TABLEAU_BORD, PAGE_DU_BLOC, chantiersLimites, limiteAuStockProprete } from './donnees.js'
+import { accesPage, idsDeListe, nomContact, ROLE_SALARIE, PROFILS_DEMANDEURS, alertesSalaries,estSourceProprete, BLOCS_TABLEAU_BORD, PAGE_DU_BLOC, chantiersLimites, limiteAuStockProprete } from './donnees.js'
 
 // Couleurs des graphiques (variables du thème)
 const TB_COULEURS = { occupes: 'var(--occupe)', libres: 'var(--libre)', hs: 'var(--hs)', ouvert: 'var(--hs)', en_cours: 'var(--signal)',
@@ -117,7 +117,9 @@ export function creerEcranTableauDeBord(racine, recharger, aller) {
     const dansChantier = (id) => (chantier ? id === chantier : !limites || limites.has(id))
     // Salariés du périmètre (et donc leurs contrats, alertes et demandes) : même règle, sur leurs chantiers
     const salaries = d.Utilisateurs.filter((u) => u.Profil === ROLE_SALARIE && ((!chantier && !limites) || idsDeListe(u.Chantiers).some(dansChantier)))
-    const idsSalaries = new Set(salaries.map((u) => u.id))
+    // Demandes de congé et d'acompte : celles des salariés et des chefs d'équipe du périmètre
+    const idsDemandeurs = new Set(d.Utilisateurs.filter((u) => PROFILS_DEMANDEURS.includes(u.Profil)
+      && ((!chantier && !limites) || idsDeListe(u.Chantiers).some(dansChantier))).map((u) => u.id))
     // Un stock sans chantier ne compte que pour « Toutes les exploitations », hors profil limité
     const stocks = (d.Stock ?? []).filter((s) => (!chantier && !limites) || idsDeListe(s.Chantiers).some(dansChantier))
     const idsStocks = new Set(stocks.map((s) => s.id))
@@ -126,8 +128,8 @@ export function creerEcranTableauDeBord(racine, recharger, aller) {
       incidents: d.Incidents.filter((i) => dansChantier(i.Chantier)),
       salaries,
       elements: (d.Stock_Elements ?? []).filter((e) => idsStocks.has(e.Stock) && (!limiteAuStockProprete(d) || estSourceProprete(d, e.Source))),
-      conges: (d.Demande_de_conge ?? []).filter((c) => c.Statut === 'Nouvelle' && idsSalaries.has(c.Salarie)),
-      acomptes: (d.Acompte ?? []).filter((a) => a.Statut === 'Nouvelle' && idsSalaries.has(a.Salarie)),
+      conges: (d.Demande_de_conge ?? []).filter((c) => c.Statut === 'Nouvelle' && idsDemandeurs.has(c.Salarie)),
+      acomptes: (d.Acompte ?? []).filter((a) => a.Statut === 'Nouvelle' && idsDemandeurs.has(a.Salarie)),
     }
   }
 
