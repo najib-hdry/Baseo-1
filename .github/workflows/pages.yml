@@ -1,0 +1,71 @@
+# Publication de l'application sur GitHub Pages
+# - main    -> https://najib-hdry.github.io/Baseo-1/app.html          (production)
+# - recette -> https://najib-hdry.github.io/Baseo-1/recette/app.html  (recette)
+# Seuls les fichiers de FICHIERS sont publiés. S'il en manque un, rien n'est publié.
+name: Publier sur GitHub Pages
+
+on:
+  push:
+    branches: [main, recette]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      FICHIERS: "app.html builder/app.html builder/app.js builder/version.txt"
+    steps:
+      - name: Récupérer main
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+          path: branche-main
+          persist-credentials: false
+
+      - name: Récupérer recette
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: recette
+          path: branche-recette
+          persist-credentials: false
+
+      - name: Configurer Pages
+        uses: actions/configure-pages@v6.0.0
+
+      - name: Préparer le dossier à publier
+        run: |
+          set -e
+          for dossier in branche-main branche-recette; do
+            for f in $FICHIERS; do
+              if [ ! -s "$dossier/$f" ]; then
+                echo "::error::Fichier manquant ou vide dans $dossier : $f. Publication annulée."
+                exit 1
+              fi
+            done
+          done
+          for f in $FICHIERS; do
+            install -D -m 644 "branche-main/$f"    "_site/$f"
+            install -D -m 644 "branche-recette/$f" "_site/recette/$f"
+          done
+          ls -lR _site
+
+      - name: Empaqueter _site
+        uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: _site
+
+      - name: Publier
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1
