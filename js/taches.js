@@ -3,7 +3,7 @@
 // Le fichier (Excel ou CSV) est lu dans le navigateur ; chaque niveau d'emplacement est cherché dans son chantier
 // (les noms « Base vie 1 », « RDC »… se répètent d'un chantier à l'autre), puis un aperçu signale les erreurs ligne par ligne.
 import { h, ouvrirPanneau, etiqueterLignes, choixEtiquettes, versSaisie, notifier } from './outils.js'
-import { importerTaches, modifierTache, bilanEmargements, nomContact, ROLE_SALARIE } from './donnees.js'
+import { importerTaches, modifierTache, bilanEmargements, nomContact, ROLE_SALARIE, ROLE_CHEF } from './donnees.js'
 
 /**
  * Fiche d'une tâche : ajout (`tache` absente) ou modification. À l'ajout, la même tâche est créée pour chaque salarié choisi
@@ -103,7 +103,9 @@ export function ouvrirAjoutTache(d, salarie, apres, tache = null) {
     const probleme = ids.length === 0 ? 'Choisis au moins un salarié.'
       : !debut ? 'La date de début est obligatoire.'
         : !champs.Titre.trim() ? 'Le titre de la tâche est obligatoire.'
-          : fin && fin < debut ? 'La date de fin est avant la date de début.' : null
+          : fin && fin < debut ? 'La date de fin est avant la date de début.'
+            // Chef d'équipe : les règles d'accès ne lui ouvrent que les tâches de ses exploitations
+            : d.moi?.profil === ROLE_CHEF && !lieu.Chantier ? 'Choisis l’exploitation de la tâche.' : null
     if (probleme) {
       erreur.textContent = probleme
       erreur.hidden = false

@@ -172,6 +172,29 @@ export function creerEcranUtilisateurs(racine, recharger, modifierCandidat) {
   // ---- Fiche chef d'équipe : onglets « Emploi du temps » (planning de la semaine : ajout, import, modification) et « Compte » ----
 
   // `ongletInitial` : onglet ouvert ; `semaine` : une date de la semaine affichée par le planning (par défaut aujourd'hui)
+  // Interrupteur d'une case d'autorisation de la table Utilisateurs (fiches salarié et chef d'équipe),
+  // enregistré dès qu'on le bascule (remis comme avant si l'écriture échoue)
+  function interrupteurAutorisation(u, col, libelle) {
+    const texte = h('span', null, u[col] ? 'Oui' : 'Non')
+    const coche = h('input', { type: 'checkbox', role: 'switch', checked: Boolean(u[col]), 'aria-label': libelle, onChange: async (e) => {
+      const oui = e.target.checked
+      texte.textContent = oui ? 'Oui' : 'Non'
+      coche.disabled = true
+      try {
+        await enregistrerLigne('Utilisateurs', u.id, { [col]: oui })
+        notifier(`${libelle} : ${oui ? 'autorisé' : 'retiré'} ✓`)
+        recharger()
+      } catch (err) {
+        coche.checked = !oui
+        texte.textContent = !oui ? 'Oui' : 'Non'
+        notifier(err.message || 'L’enregistrement a échoué.', 'erreur')
+      } finally {
+        coche.disabled = false
+      }
+    } })
+    return h('label', { className: 'interrupteur' }, coche, h('span', { className: 'interrupteur-piste', 'aria-hidden': 'true' }), texte)
+  }
+
   function ouvrirFicheChef(u, ongletInitial = 'planning', semaine = null) {
     const aJour = () => d.parId.Utilisateurs.get(u.id) ?? u
     let semaineAffichee = semaine
@@ -184,9 +207,13 @@ export function creerEcranUtilisateurs(racine, recharger, modifierCandidat) {
     }
     const infos = (lignes) => h('dl', { className: 'fiche-infos' }, lignes.map(([terme, valeur]) => [h('dt', null, terme), h('dd', null, valeur)]))
     const ongletCompte = () => h('section', { className: 'bloc-candidat' },
-      h('h3', { className: 'titre-section' }, 'Compte'),
-      infos([['Email (compte Grist)', lienContact('mailto', u.Email) || '—'], ['Téléphone', lienContact('tel', u.Telephone) || '—'],
-        ['Rôle', u.Profil || 'Sans rôle'], ['Exploitations', chantiers(u) || '—'], ['Actif', u.Actif ? 'Oui' : 'Non']]),
+      h('div', { className: 'compte-colonnes' },
+        h('div', null, h('h3', { className: 'titre-section' }, 'Compte'),
+          infos([['Email (compte Grist)', lienContact('mailto', u.Email) || '—'], ['Téléphone', lienContact('tel', u.Telephone) || '—'],
+            ['Rôle', u.Profil || 'Sans rôle'], ['Exploitations', chantiers(u) || '—'], ['Actif', u.Actif ? 'Oui' : 'Non']])),
+        // Auto-émargement : le chef émarge lui-même ses créneaux (page Présence), validés d'office
+        h('div', null, h('h3', { className: 'titre-section' }, 'Autorisations'),
+          infos([['Auto-émargement', interrupteurAutorisation(aJour(), 'Auto_emargement_autorise', 'Auto-émargement')]]))),
       h('div', { className: 'fiche-actions' },
         h('button', { className: 'bouton', onClick: () => ouvrirDepuis(() => ouvrirFiche(u, () => ouvrirFicheChef(aJour(), 'compte'))) }, 'Modifier le compte')))
     const ONGLETS_FICHE = [
@@ -263,28 +290,8 @@ export function creerEcranUtilisateurs(racine, recharger, modifierCandidat) {
       ? [photoSalarie(), blocsCandidatLecture(d, c, lien, ['Suivi de la candidature', 'Photo'])]
       : h('p', { className: 'message' }, 'Aucun candidat n’est lié à ce compte. Lie-le depuis la fiche d’embauche du candidat (Ressources humaines › Candidats).'))
 
-    // Compte à gauche, autorisations (cases de la table Utilisateurs) à droite : un interrupteur par case,
-    // enregistré dès qu'on le bascule (remis comme avant si l'écriture échoue)
-    const autorisation = (col, libelle) => {
-      const texte = h('span', null, u[col] ? 'Oui' : 'Non')
-      const coche = h('input', { type: 'checkbox', role: 'switch', checked: Boolean(u[col]), 'aria-label': libelle, onChange: async (e) => {
-        const oui = e.target.checked
-        texte.textContent = oui ? 'Oui' : 'Non'
-        coche.disabled = true
-        try {
-          await enregistrerLigne('Utilisateurs', u.id, { [col]: oui })
-          notifier(`${libelle} : ${oui ? 'autorisé' : 'retiré'} ✓`)
-          recharger()
-        } catch (err) {
-          coche.checked = !oui
-          texte.textContent = !oui ? 'Oui' : 'Non'
-          notifier(err.message || 'L’enregistrement a échoué.', 'erreur')
-        } finally {
-          coche.disabled = false
-        }
-      } })
-      return h('label', { className: 'interrupteur' }, coche, h('span', { className: 'interrupteur-piste', 'aria-hidden': 'true' }), texte)
-    }
+    // Compte à gauche, autorisations (cases de la table Utilisateurs) à droite : un interrupteur par case
+    const autorisation = (col, libelle) => interrupteurAutorisation(u, col, libelle)
     const ongletCompte = () => h('section', { className: 'bloc-candidat' },
       h('div', { className: 'compte-colonnes' },
         h('div', null, h('h3', { className: 'titre-section' }, 'Compte'), infos([

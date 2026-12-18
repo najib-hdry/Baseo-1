@@ -1183,6 +1183,8 @@ button.menu-groupe:focus-visible { outline: 3px solid var(--accent); outline-off
 .presence-tuile[aria-pressed="true"] { border-color: var(--couleur); background: color-mix(in srgb, var(--couleur) 8%, white); }
 .presence-tuile[aria-pressed="true"] .presence-tuile-picto { background: var(--couleur); color: #fff; }
 .presence-question { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; color: #4c1d95; }
+.presence-motif { width: 100%; min-height: 64px; resize: vertical; font: inherit; }
+.presence-motif-texte { flex-basis: 100%; margin: 0; color: var(--encre-douce); font-style: italic; overflow-wrap: anywhere; }
 .presence-durees { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .presence-durees.choix-oui-non { grid-template-columns: 1fr 1fr; }
 .presence-duree { min-height: 48px; border: 2px solid var(--trait); border-radius: 12px; background: var(--surface); font: inherit; font-weight: 700; cursor: pointer; }

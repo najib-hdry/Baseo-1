@@ -147,6 +147,7 @@ export function creerEcranEmargements(racine, recharger, options = {}) {
         ['État', e.Etat ? h('span', { className: `badge ${CLASSES_ETAT[e.Etat] ?? ''}` }, e.Etat) : '—'],
         absent && ['Absence autorisée', e.Absence_autorisee || '—'],
         e.Etat === 'En retard' && ['Durée du retard', duree(e.Duree_retard)],
+        e.Etat === 'En retard' && 'Motif_retard' in e && ['Motif du retard', e.Motif_retard || '—'],
         !absent && ['Parti plus tôt', e.Parti_plus_tot ? duree(e.Duree_parti_tot) : 'Non'],
         !absent && ['Heures supplémentaires', e.Heures_sup_faites ? duree(e.Duree_heures_sup) : 'Non'],
         ['Émargé', e.Emarge_le ? heureEmargement(e.Emarge_le) : 'Pas encore'],
@@ -186,6 +187,11 @@ export function creerEcranEmargements(racine, recharger, options = {}) {
     // départ anticipé et heures sup n'ont de sens que si le salarié était là, leur durée seulement si la case est cochée
     const blocAbsence = liste('Absence autorisée *', 'Absence_autorisee', ['Oui', 'Non'], '-- Choisissez --')
     const blocRetard = minutes('Durée en retard (min) *', 'Duree_retard')
+    // Motif du retard (facultatif), seulement si le document a la colonne Motif_retard
+    const avecMotif = 'Motif_retard' in e
+    champs.Motif_retard = e.Motif_retard ?? ''
+    const blocMotif = avecMotif ? h('label', { className: 'champ-groupe' }, 'Motif du retard',
+      h('textarea', { className: 'champ', rows: 2, maxLength: 300, value: champs.Motif_retard, onInput: (ev) => { champs.Motif_retard = ev.target.value } })) : null
     const blocParti = coche('Parti plus tôt', 'Parti_plus_tot')
     const blocDureeParti = minutes('Durée parti tôt (min) *', 'Duree_parti_tot')
     const blocSup = coche('Heure supplémentaire faite', 'Heures_sup_faites')
@@ -194,6 +200,7 @@ export function creerEcranEmargements(racine, recharger, options = {}) {
     const majChamps = () => {
       blocAbsence.hidden = !absent()
       blocRetard.hidden = champs.Etat !== 'En retard'
+      if (blocMotif) blocMotif.hidden = champs.Etat !== 'En retard'
       blocParti.hidden = blocSup.hidden = absent()
       blocDureeParti.hidden = absent() || !champs.Parti_plus_tot
       blocDureeSup.hidden = absent() || !champs.Heures_sup_faites
@@ -213,6 +220,7 @@ export function creerEcranEmargements(racine, recharger, options = {}) {
         Heure_debut: enGrist(champs.Heure_debut), Heure_fin: enGrist(champs.Heure_fin),
         Etat: champs.Etat || null, Absence_autorisee: absent() ? champs.Absence_autorisee || null : null,
         Duree_retard: champs.Etat === 'En retard' ? entier(champs.Duree_retard) : null,
+        ...(avecMotif ? { Motif_retard: champs.Etat === 'En retard' ? champs.Motif_retard.trim() : '' } : {}),
         Parti_plus_tot: parti, Duree_parti_tot: parti ? entier(champs.Duree_parti_tot) : null,
         Heures_sup_faites: sup, Duree_heures_sup: sup ? entier(champs.Duree_heures_sup) : null,
         Emargement_valide: champs.Emargement_valide,
@@ -248,6 +256,7 @@ export function creerEcranEmargements(racine, recharger, options = {}) {
       saisie('Heure fin', 'Heure_fin', { type: 'datetime-local' })),
     h('fieldset', { className: 'bloc-lieu' }, h('legend', null, 'Présence'),
       h('div', { className: 'grille-2' }, liste('État', 'Etat', ETATS), blocAbsence, blocRetard),
+      blocMotif,
       h('div', { className: 'grille-2' }, blocParti, blocDureeParti),
       h('div', { className: 'grille-2' }, blocSup, blocDureeSup)),
     coche('Valider l’émargement', 'Emargement_valide'),

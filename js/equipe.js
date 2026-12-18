@@ -1,10 +1,12 @@
 // Écran « Équipe » (chef d'équipe, sur téléphone) : les salariés actifs de ses chantiers, avec leur présence du jour,
 // leur congé et leur tâche en cours ; une ligne touchée ouvre la fiche du salarié : photo et coordonnées, émargements
-// des 7 derniers jours, emploi du temps à venir (une tâche peut être confiée à un autre salarié de ses chantiers)
-// et congés en cours ou à venir, en lecture.
+// des 7 derniers jours, emploi du temps en semaine (comme « Mon planning ») où le chef ajoute et modifie les tâches
+// de ses exploitations (le salarié d'une tâche peut y être changé), et congés en cours ou à venir, en lecture.
 import { h, icone, ouvrirPanneau, lienContact, depuisGrist, enFrancais, aujourdhui } from './outils.js'
-import { ROLE_CHEF, idsDeListe, lienPhotos, nomContact, modifierTache, equipeDuChef } from './donnees.js'
+import { ROLE_CHEF, idsDeListe, lienPhotos, nomContact, equipeDuChef } from './donnees.js'
 import { ETATS_PRESENCE, dureePresence, heurePrevueEmargement } from './presence.js'
+import { ouvrirAjoutTache } from './taches.js'
+import { blocPlanningChef } from './planning_chef.js'
 
 const dateEquipe = (v) => (v ? new Date(v * 1000) : null) // colonnes Date et heure : secondes depuis 1970
 const heureEquipe = (v) => (v ? dateEquipe(v).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '—')
@@ -70,15 +72,30 @@ export function creerEcranEquipe(racine, recharger) {
 
   // ---- Fiche du salarié ----
 
-  async function ouvrirFiche(u) {
+  // `semaine` : une date de la semaine affichée dans l'emploi du temps (après un enregistrement, celle de la tâche)
+  async function ouvrirFiche(u, semaine = null) {
     const lien = await lienPhotos().catch(() => null)
     // Photo : celle de la fiche d'embauche (candidat lié au compte), si le chef peut la lire
     const photo = idsDeListe((d.Candidats ?? []).find((c) => c.Utilisateur === u.id)?.Photo)[0]
     const depuis = Date.now() / 1000 - JOURS_EMARGEMENTS_EQUIPE * 86400
     const emargements = emargementsDe(u).filter((e) => heurePrevue(e) >= depuis && heurePrevue(e) * 1000 <= Date.now() + 86400000)
       .sort((a, b) => heurePrevue(b) - heurePrevue(a))
-    const debutJour = new Date().setHours(0, 0, 0, 0) / 1000
-    const aVenir = tachesDe(u).filter((t) => (t.Date_fin || t.Date_debut) >= debutJour)
+    // Emploi du temps : semaine affichée gardée en mémoire ; après un ajout ou une modification, la fiche se rouvre
+    // (rechargée) sur la semaine de la tâche enregistrée
+    let semaineAffichee = semaine
+    const apresTache = async (taches) => {
+      await recharger()
+      const aJour = d.parId.Utilisateurs.get(u.id)
+      if (aJour) ouvrirFiche(aJour, taches?.[0]?.Date_debut ? dateEquipe(taches[0].Date_debut) : semaineAffichee)
+    }
+    const planning = blocPlanningChef(() => d, u, {
+      semaine: semaineAffichee, surSemaine: (lundi) => { semaineAffichee = lundi },
+      taches: () => tachesDe(u),
+      ouvrirCarte: (t) => ouvrirDepuis(() => ouvrirAjoutTache(d, u, apresTache, t)),
+      boutons: () => [h('button', { className: 'bouton bouton-principal bouton-compact', type: 'button',
+        onClick: () => ouvrirDepuis(() => ouvrirAjoutTache(d, u, apresTache)) }, '＋ Nouvelle tâche')],
+      noms: { un: 'tâche', plusieurs: 'tâches', defaut: 'Tâche' },
+    })
     // Ni les congés passés ni les refusés : acceptés et demandes en attente, en cours ou à venir
     const conges = congesDe(u).filter((c) => c.Statut !== 'Refusée' && finConge(c) >= aujourdhui()).sort((a, b) => (a.Date_debut ?? 0) - (b.Date_debut ?? 0))
     const titre = (picto, texte) => h('h2', { className: 'equipe-titre' }, icone(picto, 22), texte)
@@ -102,10 +119,7 @@ export function creerEcranEquipe(racine, recharger) {
           e.Emargement_valide && pastille('cadenas', '#1F8A4C', 'Validé')].filter(Boolean))))),
 
       titre('conges', 'Emploi du temps'),
-      aVenir.length === 0 ? vide('Aucune tâche prévue.') : h('ul', { className: 'equipe-liste' }, aVenir.map((t) => h('li', null,
-        h('span', null, h('strong', null, t.Titre || 'Tâche'), h('br'), `${jourEquipe(t.Date_debut)} · ${heureEquipe(t.Date_debut)} → ${heureEquipe(t.Date_fin)}`,
-          t.Chantier && d.parId.Chantiers.get(t.Chantier) ? ` · ${d.parId.Chantiers.get(t.Chantier).Nom}` : ''),
-        h('button', { className: 'bouton bouton-compact', type: 'button', onClick: () => ouvrirDepuis(() => confier(t, u)) }, 'Confier à…')))),
+      planning,
 
       titre('soleil', 'Congés en cours et à venir'),
       conges.length === 0 ? vide('Aucun congé prévu.') : h('ul', { className: 'equipe-liste' }, conges.map((c) => {
@@ -115,39 +129,6 @@ export function creerEcranEquipe(racine, recharger) {
         return h('li', null, h('span', null, h('strong', null, c.Type || 'Congé'), h('br'), debut === fin ? `Le ${debut}` : `Du ${debut} au ${fin}`),
           pastille(picto, couleur, libelle))
       }))))
-  }
-
-  // Confier la tâche `t` de `u` à un autre salarié des chantiers du chef ; ses émargements suivent la tâche
-  // (ceux de l'ancien salarié restés sans tâche sont supprimés, sauf ceux qu'il a déjà signés)
-  function confier(t, u) {
-    const autres = equipe().filter((x) => x.id !== u.id)
-    let choisi = 0
-    const erreur = h('p', { className: 'erreur', hidden: true })
-    const valider = h('button', { className: 'bouton bouton-principal', type: 'submit', disabled: true }, 'Confier la tâche')
-    const formulaire = h('form', { className: 'formulaire', onSubmit: async (ev) => {
-      ev.preventDefault()
-      erreur.hidden = true
-      valider.disabled = true
-      try {
-        await modifierTache(d, t.id, { Salarie: choisi, Date_debut: t.Date_debut, Date_fin: t.Date_fin }, [], 'nonEmarges')
-        fermer()
-        await recharger()
-        const aJour = d.parId.Utilisateurs.get(u.id)
-        if (aJour) ouvrirFiche(aJour)
-      } catch (err) {
-        erreur.textContent = /access|blocked|permission/i.test(err?.message ?? '')
-          ? 'Ton compte ne peut pas modifier cette tâche (droits). Préviens le bureau.' : err.message || 'La tâche n’a pas pu être confiée.'
-        erreur.hidden = false
-        valider.disabled = false
-      }
-    } },
-    ligneFiche('conges', t.Titre || 'Tâche', `${jourEquipe(t.Date_debut)} · ${heureEquipe(t.Date_debut)} → ${heureEquipe(t.Date_fin)}`),
-    autres.length === 0 ? h('p', { className: 'message' }, 'Aucun autre salarié sur tes exploitations.')
-      : h('div', { className: 'equipe-choix', role: 'radiogroup', 'aria-label': 'Salarié' }, autres.map((x) => h('label', { className: 'case' },
-        h('input', { type: 'radio', name: 'confier', value: String(x.id), onChange: () => { choisi = x.id; valider.disabled = false } }),
-        nomContact(x) || 'Sans nom'))),
-    erreur, valider)
-    const { fermer } = ouvrirPanneau(`Confier la tâche de ${nomContact(u) || 'ce salarié'}`, formulaire)
   }
 
   return {

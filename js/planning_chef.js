@@ -1,11 +1,12 @@
 // Planning des chefs d'équipe : créneaux de l'emploi du temps (table Emploi_du_temps, colonne Salarie = le chef),
-// sans émargements (réservés aux salariés).
+// avec leurs émargements comme les tâches des salariés (le chef émarge lui-même, page Présence, si son compte a
+// « Auto-émargement » ; son émargement est validé d'office).
 // - Admin et RH, dans la fiche du chef (page Utilisateurs) : la semaine, ajout ponctuel (avec répétition chaque semaine),
 //   modification, suppression, import en masse (Excel ou CSV) et modèle Excel ;
 // - le chef d'équipe, page « Mon planning » : la même semaine, en lecture.
 // Un créneau : Date_debut et Date_fin (même jour), Titre (intitulé), Chantier (exploitation, facultatif), Detail (commentaire).
 import { h, icone, ouvrirPanneau, etiqueterLignes, fenetreSuppression, notifier } from './outils.js'
-import { ajouterCreneaux, supprimerCreneaux, enregistrerLigne, nomContact, idsDeListe, ROLE_CHEF } from './donnees.js'
+import { ajouterCreneaux, modifierCreneau, supprimerCreneaux, nomContact, idsDeListe, ROLE_CHEF } from './donnees.js'
 import { chargerXlsx, normaliser } from './taches.js'
 
 const JOURS_SEMAINE = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
@@ -33,22 +34,26 @@ const memeCreneau = (a, b) => a.Date_debut === b.Date_debut && normaliser(a.Titr
  * Semaine du planning d'un chef d'équipe. `lire()` : données à jour ; `gestion` : ajout, import, modification et suppression
  * (Admin, RH) ; sinon lecture (le chef). `semaine` : une date de la semaine affichée (par défaut aujourd'hui) ;
  * `surSemaine(lundi)` : semaine changée ; `apresEcriture(creneaux)` : après un ajout, un import, une modification ou une suppression.
+ * Autre usage (emploi du temps d'un salarié vu par son chef) : `taches(d)` donne les lignes affichées, `ouvrirCarte(t)` ouvre
+ * une ligne touchée, `boutons()` remplace les boutons de gestion, `noms` adapte les textes (« tâche » au lieu de « créneau »).
  */
-export function blocPlanningChef(lire, chef, { gestion = false, semaine = null, surSemaine = () => {}, apresEcriture = async () => {} } = {}) {
+export function blocPlanningChef(lire, chef, { gestion = false, semaine = null, surSemaine = () => {}, apresEcriture = async () => {},
+  taches = null, ouvrirCarte = null, boutons = null, noms = { un: 'créneau', plusieurs: 'créneaux', defaut: 'Créneau' } } = {}) {
   if (lire().absentes.has('Emploi_du_temps')) return h('p', { className: 'message' }, 'Ce document n’a pas de table Emploi du temps.')
   let lundi = lundiDe(semaine ?? new Date())
   const zone = h('div', { className: 'planning planning-chef' })
   const aller = (dt) => { lundi = lundiDe(dt); surSemaine(lundi); dessiner() }
-  const ouvrir = (t) => (gestion ? ouvrirCreneauChef(lire, chef, apresEcriture, t) : ouvrirDetailCreneau(lire(), t))
+  const ouvrir = ouvrirCarte ?? ((t) => (gestion ? ouvrirCreneauChef(lire, chef, apresEcriture, t) : ouvrirDetailCreneau(lire(), t)))
+  const Un = noms.un[0].toUpperCase() + noms.un.slice(1)
 
   const carte = (d, t) => h('button', { className: 'creneau', type: 'button', onClick: () => ouvrir(t) },
     h('strong', { className: 'creneau-heure' }, horairesCreneau(t)),
-    h('span', { className: 'creneau-titre' }, t.Titre || 'Créneau'),
+    h('span', { className: 'creneau-titre' }, t.Titre || noms.defaut),
     nomExploitation(d, t.Chantier) && h('span', { className: 'creneau-lieu' }, icone('grue', 14), nomExploitation(d, t.Chantier)))
 
   function dessiner() {
     const d = lire()
-    const tous = creneauxDuChef(d, chef)
+    const tous = taches ? taches(d) : creneauxDuChef(d, chef)
     const jours = Array.from({ length: 7 }, (_, i) => plusJours(lundi, i))
     const finSemaine = plusJours(lundi, 7)
     const deLaSemaine = tous.filter((t) => { const dt = enDateCreneau(t.Date_debut); return dt >= lundi && dt < finSemaine })
@@ -63,15 +68,16 @@ export function blocPlanningChef(lire, chef, { gestion = false, semaine = null, 
         h('h3', { className: 'planning-semaine' }, texteSemaine(lundi)),
         h('button', { className: 'bouton bouton-compact', type: 'button', 'aria-label': 'Semaine suivante', onClick: () => aller(plusJours(lundi, 7)) }, '›'),
         h('button', { className: 'bouton bouton-compact', type: 'button', onClick: () => aller(new Date()) }, 'Cette semaine'),
-        gestion && h('span', { className: 'planning-actions' },
-          h('button', { className: 'bouton bouton-compact', type: 'button', onClick: () => telechargerModeleCreneaux(lire()).catch((err) => notifier(err.message, 'erreur')) }, 'Modèle Excel'),
-          h('button', { className: 'bouton bouton-compact', type: 'button', onClick: () => ouvrirImportCreneaux(lire, chef, apresEcriture) }, 'Importer un fichier'),
-          h('button', { className: 'bouton bouton-principal bouton-compact', type: 'button', onClick: () => ouvrirCreneauChef(lire, chef, apresEcriture) }, '＋ Nouveau créneau'))),
-      h('p', { className: 'sous-texte' }, deLaSemaine.length === 0 ? 'Aucun créneau cette semaine.'
-        : `${deLaSemaine.length} créneau${deLaSemaine.length > 1 ? 'x' : ''} cette semaine.`),
+        boutons ? h('span', { className: 'planning-actions' }, ...boutons())
+          : gestion && h('span', { className: 'planning-actions' },
+            h('button', { className: 'bouton bouton-compact', type: 'button', onClick: () => telechargerModeleCreneaux(lire()).catch((err) => notifier(err.message, 'erreur')) }, 'Modèle Excel'),
+            h('button', { className: 'bouton bouton-compact', type: 'button', onClick: () => ouvrirImportCreneaux(lire, chef, apresEcriture) }, 'Importer un fichier'),
+            h('button', { className: 'bouton bouton-principal bouton-compact', type: 'button', onClick: () => ouvrirCreneauChef(lire, chef, apresEcriture) }, '＋ Nouveau créneau'))),
+      h('p', { className: 'sous-texte' }, deLaSemaine.length === 0 ? `Aucun${noms.un === 'tâche' ? 'e' : ''} ${noms.un} cette semaine.`
+        : `${deLaSemaine.length} ${deLaSemaine.length > 1 ? noms.plusieurs : noms.un} cette semaine.`),
       (precedent || suivant) && h('div', { className: 'planning-saut' },
-        precedent && h('button', { className: 'bouton bouton-compact', type: 'button', onClick: () => aller(enDateCreneau(precedent.Date_debut)) }, `‹ Créneau précédent : ${dateLongue(precedent)}`),
-        suivant && h('button', { className: 'bouton bouton-compact', type: 'button', onClick: () => aller(enDateCreneau(suivant.Date_debut)) }, `Créneau suivant : ${dateLongue(suivant)} ›`)),
+        precedent && h('button', { className: 'bouton bouton-compact', type: 'button', onClick: () => aller(enDateCreneau(precedent.Date_debut)) }, `‹ ${Un} précédent${noms.un === 'tâche' ? 'e' : ''} : ${dateLongue(precedent)}`),
+        suivant && h('button', { className: 'bouton bouton-compact', type: 'button', onClick: () => aller(enDateCreneau(suivant.Date_debut)) }, `${Un} suivant${noms.un === 'tâche' ? 'e' : ''} : ${dateLongue(suivant)} ›`)),
       h('div', { className: 'semaine' }, jours.map((jour, i) => {
         const duJour = deLaSemaine.filter((t) => cleJourCreneau(enDateCreneau(t.Date_debut)) === cleJourCreneau(jour))
         return h('section', { className: `semaine-jour${cleJourCreneau(jour) === auj ? ' aujourdhui' : ''}${duJour.length ? '' : ' vide'}` },
@@ -176,8 +182,8 @@ export function ouvrirCreneauChef(lire, chef, apres, creneau = null) {
     valider.disabled = true
     valider.textContent = 'Enregistrement…'
     try {
-      if (creneau) await enregistrerLigne('Emploi_du_temps', creneau.id, valeurs(0))
-      else await ajouterCreneaux(nouveaux)
+      if (creneau) await modifierCreneau(d, creneau.id, { Salarie: chef.id, ...valeurs(0) })
+      else await ajouterCreneaux(d, nouveaux)
     } catch (err) {
       echec(err.message || 'L’enregistrement a échoué.')
       valider.disabled = false
@@ -204,7 +210,7 @@ export function ouvrirCreneauChef(lire, chef, apres, creneau = null) {
     creneau && h('button', { className: 'bouton bouton-danger', type: 'button', onClick: () => ouvrirDepuis(() => fenetreSuppression(
       `Supprimer le créneau « ${creneau.Titre || 'sans intitulé'} » ?`,
       [h('p', null, `${enDateCreneau(creneau.Date_debut).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}, ${horairesCreneau(creneau)}.`)],
-      [['Supprimer définitivement', 'bouton-danger', () => supprimerCreneaux([creneau.id])]],
+      [['Supprimer définitivement', 'bouton-danger', () => supprimerCreneaux(lire(), [creneau.id])]],
       () => apres([]))) }, 'Supprimer'),
     valider))
 
@@ -351,7 +357,7 @@ export function ouvrirImportCreneaux(lire, chef, apres) {
       importer.textContent = 'Import en cours…'
       const creneaux = pretes.map((r) => r.creneau)
       try {
-        await ajouterCreneaux(creneaux)
+        await ajouterCreneaux(lire(), creneaux)
       } catch (err) {
         erreur.textContent = err.message || 'L’import a échoué.'
         erreur.hidden = false

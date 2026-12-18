@@ -5,7 +5,7 @@
 // Regroupés par jour (le plus récent en haut), puis une carte par salarié. Un émargement validé n'apparaît plus.
 import { h, icone, depuisGrist } from './outils.js'
 import { nomContact, validerEmargements, equipeDuChef } from './donnees.js'
-import { ETATS_PRESENCE, dureePresence, heurePrevueEmargement, ouvrirFicheEmargement } from './presence.js'
+import { ETATS_PRESENCE, dureePresence, heurePrevueEmargement, ouvrirFicheEmargement, motifRetard } from './presence.js'
 
 const ONGLETS_EMARGEMENT_CHEF = [['aemarger', 'À émarger'], ['avalider', 'À valider']]
 const heureEmargementChef = (v) => (v ? new Date(v * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '—')
@@ -72,6 +72,7 @@ export function creerEmargementsEquipe(racine, recharger) {
       h('div', { className: 'emarg-ligne-haut' },
         h('strong', null, type), h('span', { className: 'sous-texte' }, `prévu${type === 'Départ' ? '' : 'e'} à ${heureEmargementChef(prevue)}`)),
       h('div', { className: 'equipe-etats' }, ...etats(e)),
+      e.Emarge_le && motifRetard(e),
       h('div', { className: 'emarg-boutons' },
         h('button', { className: 'bouton bouton-compact', type: 'button', onClick: ouvrir }, icone('crayon', 18), e.Emarge_le ? 'Corriger' : 'Émarger à sa place'),
         e.Emarge_le && boutonValider),

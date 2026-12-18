@@ -44,7 +44,7 @@ const GROUPES = [
 const PAGES = [
   { cle: 'mes_taches', libelle: 'Mes tâches', icone: 'emargements', groupe: 'travail', profils: [ROLE_SALARIE] },
   { cle: 'mon_planning', libelle: 'Mon planning', icone: 'conges', groupe: 'travail', profils: [ROLE_CHEF] },
-  { cle: 'presence', libelle: 'Présence', icone: 'crayon', groupe: 'travail', profils: [ROLE_SALARIE], autorisation: 'emargement' },
+  { cle: 'presence', libelle: 'Présence', icone: 'crayon', groupe: 'travail', profils: [ROLE_SALARIE, ROLE_CHEF], autorisation: 'emargement' },
   { cle: 'demandes', libelle: 'Congé et acompte', icone: 'conges', groupe: 'travail', profils: [ROLE_SALARIE, ROLE_CHEF] },
   { cle: 'actualites', libelle: 'Communication', icone: 'communication', groupe: 'travail', profils: [ROLE_SALARIE, ROLE_CHEF], groupes: { [ROLE_CHEF]: 'infos' } },
   { cle: 'tableau_bord', libelle: 'Tableau de bord', icone: 'tableau_bord', groupe: 'pilotage' },
