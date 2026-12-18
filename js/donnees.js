@@ -556,42 +556,56 @@ export async function affecterEquipe(d, chantierId, ids) {
 // « Prénom Nom » d'un contact (ou d'un utilisateur)
 export const nomContact = (r) => [r?.Prenom, r?.Nom].filter(Boolean).join(' ')
 
-// ---- Numérotation des casiers : préfixe de lettres facultatif et numéro sur 4 chiffres (« LD-0001 », ou « 0001 ») ----
-// Chaque vestiaire a une plage { prefixe, debut, fin } (textes de 4 chiffres ; debut et fin vides = aucun casier).
+// ---- Numérotation des casiers : préfixe facultatif (lettres et chiffres, commençant par une lettre) et numéro
+// (« LD-0001 », « C1-102 », ou « 0001 »). Le numéro garde le nombre de chiffres saisi dans « Du » : « 102 » → C1-102, « 0001 » → LD-0001.
+// Chaque vestiaire a une plage { prefixe, debut, fin } (textes de 1 à 4 chiffres ; debut et fin vides = aucun casier).
 export const CASIERS_MAX_PAR_VESTIAIRE = 500
-export const quatreChiffres = (n) => String(n).padStart(4, '0')
-export const numeroCasier = (prefixe, n) => `${prefixe ? `${prefixe}-` : ''}${quatreChiffres(n)}`
-// « LD-0001 », « LD0001 » ou « 001 » → { prefixe, n } ; autre forme → null
+export const PREFIXE_CASIER = /^([A-Za-z][A-Za-z0-9]{0,3})?$/
+// Nombre complété par des zéros à gauche jusqu'à `largeur` chiffres
+export const enLargeur = (n, largeur) => String(n).padStart(largeur, '0')
+export const numeroCasier = (prefixe, n, largeur = 4) => `${prefixe ? `${prefixe}-` : ''}${enLargeur(n, largeur)}`
+// « C1-102 », « LD-0001 », « LD0001 » ou « 001 » → { prefixe, n, largeur } ; autre forme → null
+// (un préfixe qui contient un chiffre est toujours suivi d'un tiret, sinon « C1102 » serait ambigu)
 export function lireNumeroCasier(numero) {
-  const m = String(numero ?? '').trim().match(/^([A-Za-z]*)-?(\d+)$/)
-  return m ? { prefixe: m[1].toUpperCase(), n: Number(m[2]) } : null
+  const s = String(numero ?? '').trim()
+  const m = s.match(/^([A-Za-z][A-Za-z0-9]*)-(\d+)$/) || s.match(/^([A-Za-z]*)-?(\d+)$/)
+  return m ? { prefixe: m[1].toUpperCase(), n: Number(m[2]), largeur: m[2].length } : null
 }
 export const nombreCasiers = (v) => (v.debut === '' && v.fin === '' ? 0 : Math.max(0, Number(v.fin) - Number(v.debut) + 1))
-export const numerosDuVestiaire = (v) => Array.from({ length: nombreCasiers(v) }, (_, i) => numeroCasier(v.prefixe, Number(v.debut) + i))
-// Plage d'un vestiaire existant d'après ses casiers (même préfixe partout, du plus petit au plus grand numéro)
+export const numerosDuVestiaire = (v) => Array.from({ length: nombreCasiers(v) },
+  (_, i) => numeroCasier(v.prefixe, Number(v.debut) + i, String(v.debut).length))
+// Plage d'un vestiaire existant d'après ses casiers (même préfixe partout, du plus petit au plus grand numéro,
+// avec le nombre de chiffres du plus petit : des casiers « C1-102 » restent « C1-102 », « LD-0001 » restent « LD-0001 »)
 function plageDesCasiers(casiers) {
   if (casiers.length === 0) return { prefixe: '', debut: '', fin: '' }
   const lus = casiers.map((c) => lireNumeroCasier(c.Numero))
   const prefixe = lus.every((l) => l && l.prefixe === lus[0].prefixe) ? lus[0].prefixe : ''
-  const ns = lus.filter(Boolean).map((l) => l.n)
-  const debut = ns.length ? Math.min(...ns) : 1
-  return { prefixe, debut: quatreChiffres(debut), fin: quatreChiffres(ns.length ? Math.max(...ns) : debut + casiers.length - 1) }
+  const valides = lus.filter(Boolean)
+  const premier = valides.reduce((min, l) => (min && min.n <= l.n ? min : l), null)
+  const largeur = premier?.largeur ?? 4
+  const debut = premier?.n ?? 1
+  const fin = valides.length ? Math.max(...valides.map((l) => l.n)) : debut + casiers.length - 1
+  return { prefixe, debut: enLargeur(debut, largeur), fin: enLargeur(fin, largeur) }
 }
-// Vérifie la numérotation de toute une exploitation : préfixe (0 à 4 lettres), plages valides, numéros uniques
+// Vérifie la numérotation de toute une exploitation : préfixe, plages valides, numéros uniques
+// (C1-102 et C1-0102 comptent comme le même numéro)
 export function verifierNumerotation(structure) {
-  const vus = new Map() // numéro → nom du vestiaire
+  const vus = new Map() // préfixe + numéro → nom du vestiaire
   for (const v of structure.zones.flatMap((z) => z.bases.flatMap((b) => b.etages.flatMap((e) => e.vestiaires)))) {
     const nom = v.nom.trim() || 'sans nom'
-    if (!/^[A-Za-z]{0,4}$/.test(v.prefixe ?? '')) return `Vestiaire « ${nom} » : le préfixe compte 1 à 4 lettres, sans chiffre, espace ni accent (ou reste vide).`
+    if (!PREFIXE_CASIER.test(v.prefixe ?? ''))
+      return `Vestiaire « ${nom} » : le préfixe compte 1 à 4 caractères, lettres et chiffres, et commence par une lettre (ex. LD ou C1), sans espace ni accent (ou reste vide).`
     if (v.debut === '' && v.fin === '') continue
     if (!/^\d{1,4}$/.test(v.debut) || !/^\d{1,4}$/.test(v.fin) || Number(v.debut) < 1)
-      return `Vestiaire « ${nom} » : indique le premier et le dernier numéro de casier (de 0001 à 9999), ou laisse les deux vides.`
+      return `Vestiaire « ${nom} » : indique le premier et le dernier numéro de casier (de 1 à 9999), ou laisse les deux vides.`
     if (Number(v.fin) < Number(v.debut)) return `Vestiaire « ${nom} » : le dernier numéro doit être après le premier.`
     if (nombreCasiers(v) > CASIERS_MAX_PAR_VESTIAIRE) return `Vestiaire « ${nom} » : ${CASIERS_MAX_PAR_VESTIAIRE} casiers au plus.`
     for (const numero of numerosDuVestiaire(v)) {
-      const autre = vus.get(numero)
+      const lu = lireNumeroCasier(numero)
+      const cle = `${lu.prefixe}-${lu.n}`
+      const autre = vus.get(cle)
       if (autre != null) return `Le numéro ${numero} est à la fois dans « ${autre} » et dans « ${nom} » : chaque numéro de casier doit être unique dans l’exploitation.`
-      vus.set(numero, nom)
+      vus.set(cle, nom)
     }
   }
   return null

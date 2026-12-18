@@ -16,7 +16,8 @@ const ONGLETS_CANDIDATS = [['Reçue', 'Reçues'], ['En cours d’examen', 'En co
 const CLASSES_STATUT_CANDIDAT = { 'Reçue': 'badge-nouveau', 'En cours d’examen': 'badge-en_cours', 'Entretien programmé': 'badge-termine', 'Acceptée': 'badge-resolu', 'Refusée': 'badge-ouvert' }
 
 const OUI_NON = ['Oui', 'Non']
-const NIVEAUX_LANGUE = ['Aucun', 'Débutant', 'Intermédiaire', 'Courant', 'Langue maternelle']
+// Niveaux du Cadre européen commun de référence pour les langues (CECRL), mêmes valeurs que les colonnes Grist
+const NIVEAUX_LANGUE = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
 
 // Fiche d'embauche : critères d'éligibilité (mêmes valeurs que les colonnes Grist à choix multiples)
 const CRITERES_NIVEAU_1 = ['RSA', 'ASS', 'AAH', 'Demandeur d’emploi depuis 24 mois ou plus']
@@ -86,7 +87,7 @@ const BLOCS_CANDIDAT = [
   ['Parcours / Formation', [
     ['Formation', 'Formation', 'texte'], ['Diplome', 'Diplôme', 'texte'], ['Experiences', 'Expériences', 'long'],
   ]],
-  ['Niveau de langue', [
+  ['Niveau de langue (CECRL)', [
     ['Francais_oral', 'Niveau de français oral', 'choix', NIVEAUX_LANGUE], ['Francais_ecrit', 'Niveau de français écrit', 'choix', NIVEAUX_LANGUE],
   ]],
   ['Autres', [

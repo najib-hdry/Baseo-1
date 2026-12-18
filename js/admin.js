@@ -5,7 +5,7 @@ import { h, depuisGrist, enFrancais, ouvrirPanneau, etiqueterLignes, fenetreSupp
 import { ONGLETS_FICHE, contenuFiche } from './chantier.js'
 import { creerEcranIncidents } from './incidents.js'
 import { creerEcranRapport, NETTOYAGE, MAINTENANCE } from './rapports.js'
-import { STATUTS_CHANTIER, TYPES_VESTIAIRE, TYPES_PIECE, creerChantier, modifierChantier, contenuChantier, supprimerChantier, structureDuChantier, modifierStructure, verifierNumerotation, nombreCasiers, numerosDuVestiaire, quatreChiffres, accesPage, idsDeListe, creerContact, nomContact, relireTable, equipeDuChantier, affecterEquipe, attribuerPartenaires, partenairesDuChantier, PARTENAIRES, ROLE_CHEF, ROLE_SALARIE, peutModifier, chantierDeIncident } from './donnees.js'
+import { STATUTS_CHANTIER, TYPES_VESTIAIRE, TYPES_PIECE, creerChantier, modifierChantier, contenuChantier, supprimerChantier, structureDuChantier, modifierStructure, verifierNumerotation, nombreCasiers, numerosDuVestiaire, enLargeur, accesPage, idsDeListe, creerContact, nomContact, relireTable, equipeDuChantier, affecterEquipe, attribuerPartenaires, partenairesDuChantier, PARTENAIRES, ROLE_CHEF, ROLE_SALARIE, peutModifier, chantierDeIncident } from './donnees.js'
 import { cartesChantiers } from './navigation.js'
 
 const TITRES_CHANTIERS = ['Exploitation', 'Période', 'Structure', 'Détail de l’exploitation', '']
@@ -434,7 +434,8 @@ export function creerEcranAdmin(racine, recharger) {
       ? h('button', { className: 'retirer', type: 'button', 'aria-label': `Retirer ${libelle}`, onClick: () => { liste.splice(liste.indexOf(el), 1); dessiner() } }, '✕')
       : null
 
-    // Numérotation d'un vestiaire : préfixe (lettres, majuscules), premier et dernier numéro (4 chiffres), aperçu de la plage
+    // Numérotation d'un vestiaire : préfixe (lettres et chiffres, majuscules), premier et dernier numéro (1 à 4 chiffres,
+    // gardés tels que saisis : « 102 » → C1-102, « 0001 » → LD-0001), aperçu de la plage
     const apercuPlage = (v) => {
       if (v.debut === '' && v.fin === '') return 'aucun casier'
       if (!/^\d{1,4}$/.test(v.debut) || !/^\d{1,4}$/.test(v.fin) || Number(v.fin) < Number(v.debut)) return 'plage à corriger'
@@ -453,30 +454,31 @@ export function creerEcranAdmin(racine, recharger) {
             v.auto = false
             apercu.textContent = apercuPlage(v)
             majResume()
-          },
-          onBlur: (ev) => { if (cle !== 'prefixe' && v[cle]) { v[cle] = quatreChiffres(v[cle]); ev.target.value = v[cle]; apercu.textContent = apercuPlage(v) } } }))
+          } }))
       return [
-        champ('prefixe', 'Préfixe', (s) => s.replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 4), { className: 'champ champ-compact champ-prefixe', placeholder: '—', maxLength: 4 }),
+        champ('prefixe', 'Préfixe', (s) => s.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 4), { className: 'champ champ-compact champ-prefixe', placeholder: '—', maxLength: 4 }),
         champ('debut', 'Du', (s) => s.replace(/\D/g, '').slice(0, 4), { className: 'champ champ-compact champ-numero', placeholder: '0001', inputMode: 'numeric', maxLength: 4 }),
         champ('fin', 'Au', (s) => s.replace(/\D/g, '').slice(0, 4), { className: 'champ champ-compact champ-numero', placeholder: '0030', inputMode: 'numeric', maxLength: 4 }),
         boutonRetirer,
         apercu,
       ]
     }
-    // Nouveaux vestiaires non retouchés : préfixe du vestiaire précédent, numéros à la suite des plus grands déjà pris
+    // Nouveaux vestiaires non retouchés : préfixe et nombre de chiffres du vestiaire précédent, numéros à la suite des plus grands déjà pris
     const numeroterNouveaux = () => {
       const tous = structure.zones.flatMap((z) => z.bases.flatMap((b) => b.etages.flatMap((e) => e.vestiaires)))
       const plusGrand = new Map() // préfixe → plus grand numéro déjà pris
       const prendre = (v) => { if (nombreCasiers(v) > 0) plusGrand.set(v.prefixe, Math.max(plusGrand.get(v.prefixe) ?? 0, Number(v.fin))) }
       tous.filter((v) => !v.auto).forEach(prendre)
       let prefixe = ''
+      let largeur = 4
       for (const v of tous) {
         if (v.auto) {
           const debut = Math.min((plusGrand.get(prefixe) ?? 0) + 1, 9999)
-          Object.assign(v, { prefixe, debut: quatreChiffres(debut), fin: quatreChiffres(Math.min(debut + 19, 9999)) })
+          Object.assign(v, { prefixe, debut: enLargeur(debut, largeur), fin: enLargeur(Math.min(debut + 19, 9999), largeur) })
           prendre(v)
         }
         prefixe = v.prefixe
+        if (/^\d{1,4}$/.test(v.debut)) largeur = v.debut.length
       }
     }
 
